@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>State Guardians: Ultimate Total War v5.5</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+        body {
+            background-color: #03070d;
+            font-family: 'Courier New', Courier, monospace;
+            color: #33ffcc;
+            overflow: hidden;
+            height: 100vh;
+        }
+
+        /* МЕНЮ */
+        #main-menu, #saves-menu, #settings-menu {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            background: radial-gradient(circle, #051329 0%, #02050a 100%);
+            z-index: 9999; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+            overflow-y: auto; padding: 20px;
+        }
+        
+        .top-right-settings { position: absolute; top: 20px; right: 20px; width: auto !important; padding: 10px 20px !important; }
+        .menu-title { font-size: 32px; color: #33ffcc; text-transform: uppercase; letter-spacing: 3px; font-weight: bold; margin-bottom: 20px; text-shadow: 0 0 20px rgba(51,255,204,0.5); text-align: center; line-height: 1.3;}
+        
+        .menu-btn {
+            width: 360px; padding: 14px; background: #0a1b33; color: #33ffcc; border: 1px solid #1f5299;
+            font-size: 13px; font-weight: bold; cursor: pointer; border-radius: 4px; transition: 0.2s; text-align: center;
+            letter-spacing: 1px; box-shadow: inset 0 0 10px rgba(51,255,204,0.1);
+        }
+        .menu-btn:hover { background: #13335c; border-color: #33ffcc; box-shadow: 0 0 15px rgba(51,255,204,0.4); }
+        .donate-btn { background: #1a3a2a; color: #ffcc00; border: 1px dashed #ffcc00; }
+        .donate-btn:hover { background: #235c3b; color: #fff; border-color: #fff; }
+
+        /* НАЛАШТУВАННЯ ТА СЛОТИ */
+        .settings-container, .saves-container {
+            background: #06152b; border: 2px solid #1f5299; padding: 22px; border-radius: 6px; width: 520px;
+            display: flex; flex-direction: column; gap: 14px; box-shadow: 0 0 30px rgba(0,0,0,0.7);
+            max-height: 75vh; overflow-y: auto;
+        }
+        .setting-row { display: flex; flex-direction: column; gap: 5px; }
+        .setting-row label { font-size: 11px; color: #66a3ff; text-transform: uppercase; letter-spacing: 1px; }
+        .setting-row input[type="range"] {
+            width: 100%; -webkit-appearance: none; background: #0a1b33; height: 6px; border: 1px solid #123566; border-radius: 3px; outline: none;
+        }
+        .setting-row input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none; width: 16px; height: 16px; background: #33ffcc; border-radius: 4px; cursor: pointer;
+        }
+        .lang-select {
+            width: 100%; padding: 10px; background: #0a1b33; color: #33ffcc; border: 1px solid #1f5299; font-weight: bold; outline: none; font-family: monospace; cursor: pointer;
+        }
+        .support-box { border-top: 1px dashed #123566; padding-top: 12px; margin-top: 5px; font-size: 11px; color: #88aacc; text-align: center; line-height: 1.4; }
+        .support-box a { color: #ffcc00; text-decoration: none; font-weight: bold; }
+
+        .save-slot {
+            background: #091c35; border: 1px solid #164482; padding: 12px; border-radius: 4px;
+            display: flex; justify-content: space-between; align-items: center; color: #fff; font-size: 12px;
+        }
+        .save-slot span { color: #ffcc00; font-weight: bold; }
+        .slot-btns { display: flex; gap: 6px; }
+        .slot-btn { padding: 6px 12px; background: #123566; border: 1px solid #1f5299; color: #33ffcc; cursor: pointer; font-size: 11px; font-weight: bold; border-radius: 2px; }
+        .slot-btn:hover { background: #1f5299; color: #fff; }
+
+        /* ІГРОВИЙ ЕКРАН */
+        #game-container { display: flex; width: 100vw; height: 100vh; display: none; }
+        #sidebar {
+            width: 390px; background-color: #040d1a; border-right: 2px solid #123566;
+            padding: 15px; display: flex; flex-direction: column; gap: 12px; z-index: 1000; overflow-y: auto;
+        }
+        #map { flex-grow: 1; height: 100%; background-color: #02050a; }
+
+        h2 { color: #33ffcc; font-size: 12px; border-bottom: 2px solid #123566; padding-bottom: 4px; text-transform: uppercase; letter-spacing: 2px; }
+        .res-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: #07172e; padding: 10px; border-radius: 4px; border: 1px solid #123566; }
+        .res-item { font-size: 11px; color: #66a3ff; text-transform: uppercase; }
+        .res-item span { font-weight: bold; display: block; font-size: 15px; margin-top: 2px; color: #ffcc00; font-family: monospace; }
+
+        .shop-section { background: #051429; padding: 8px; border-radius: 4px; border: 1px solid #123566; }
+        .shop-btn {
+            background: #081d3a; color: #fff; border: 1px solid #164380; padding: 8px; border-radius: 4px;
+            cursor: pointer; text-align: left; transition: 0.2s; width: 100%; margin-bottom: 6px; display: flex; align-items: center; gap: 10px;
+        }
+        .shop-btn:hover { background: #103464; border-color: #33ffcc; }
+        .shop-btn.active { border-color: #ffcc00; background: #123b70; }
+        .shop-btn img { width: 34px; height: 34px; object-fit: contain; background: rgba(0,0,0,0.3); padding: 2px; border-radius: 4px; }
+        .shop-text { flex-grow: 1; }
+        .shop-text strong { font-size: 12px; display: block; color: #33ffcc; }
+        .price { font-size: 11px; color: #66a3ff; display: block; margin-top: 1px; }
+
+        #status-panel { position: absolute; top: 15px; left: 415px; right: 20px; background: rgba(4,13,26,0.9); border: 1px solid #123566; padding: 10px; z-index: 1001; text-align: center; font-weight: bold; color: #ffcc00; font-size: 12px; border-radius: 4px;}
+        #intel-panel { position: absolute; bottom: 15px; left: 415px; width: 350px; background: rgba(4,13,26,0.9); border: 1px solid #ff3333; padding: 10px; z-index: 1001; color: #ff9999; font-size: 11px; line-height: 1.4; border-radius: 4px;}
+         
+        #esc-menu, #game-over-screen {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(2, 5, 10, 0.95);
+            z-index: 10000; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 15px;
+        }
+        .city-label { font-family: monospace; font-size: 11px; font-weight: bold; color: #33ffcc; text-shadow: 0 0 4px #000; background: none; border: none; white-space: nowrap; }
+    </style>
+</head>
+<body>
+
+    <audio id="sfx-launch" src="https://assets.mixkit.co/active_storage/sfx/2766/2766-84.wav" preload="auto"></audio>
+    <audio id="sfx-explosion" src="https://assets.mixkit.co/active_storage/sfx/1659/1659-84.wav" preload="auto"></audio>
+    <audio id="sfx-intercept" src="https://assets.mixkit.co/active_storage/sfx/2767/2767-84.wav" preload="auto"></audio>
+
+    <div id="game-over-screen">
+        <h1 id="tr-gameover-title" style="color:#ff3333; font-size:42px; margin-bottom:15px;">DEFENSE CRASHED</h1>
+        <p id="tr-gameover-desc" style="color:#66a3ff;">Resources depleted or cities destroyed.</p>
+        <button class="menu-btn" style="margin-top:20px;" onclick="location.reload()">REBOOT SYSTEM</button>
+    </div>
+
+    <div id="main-menu">
+        <button class="menu-btn top-right-settings" onclick="openSettings()"><span id="tr-btn-settings">⚙️ SETTINGS</span></button>
+        <div class="menu-title" id="tr-main-title">STATE GUARDIANS:<br>STEEL SHIELD & FURY</div>
+        <button class="menu-btn" onclick="startNewGame('defense')"><span id="tr-mode-def">🛡️ MODE: DEFEND STATE</span></button>
+        <button class="menu-btn" onclick="startNewGame('strike')"><span id="tr-mode-strike">⚔️ MODE: COUNTER-STRIKE (vs AI)</span></button>
+        <button class="menu-btn" onclick="openSavesMenu()"><span id="tr-btn-saves">💾 TACTICAL SAVES</span></button>
+        <button class="menu-btn donate-btn" onclick="window.open('https://send.monobank.ua/jar/7amA2X1fGg', '_blank')"><span id="tr-donate">SUPPORT DEVELOPER</span></button>
+    </div>
+
+    <div id="saves-menu" style="display:none;">
+        <div class="menu-title" id="tr-saves-title">TACTICAL DATA SLOTS</div>
+        <div class="saves-container">
+            <div class="save-slot">
+                <div>Слот 1: <span id="slot1-info">Порожньо</span></div>
+                <div class="slot-btns">
+                    <button class="slot-btn" onclick="saveToSlot(1)">SAVE</button>
+                    <button class="slot-btn" onclick="loadFromSlot(1)">LOAD</button>
+                </div>
+            </div>
+            <div class="save-slot">
+                <div>Слот 2: <span id="slot2-info">Порожньо</span></div>
+                <div class="slot-btns">
+                    <button class="slot-btn" onclick="saveToSlot(2)">SAVE</button>
+                    <button class="slot-btn" onclick="loadFromSlot(2)">LOAD</button>
+                </div>
+            </div>
+            <div class="save-slot">
+                <div>Слот 3: <span id="slot3-info">Порожньо</span></div>
+                <div class="slot-btns">
+                    <button class="slot-btn" onclick="saveToSlot(3)">SAVE</button>
+                    <button class="slot-btn" onclick="loadFromSlot(3)">LOAD</button>
+                </div>
+            </div>
+        </div>
+        <button class="menu-btn" style="margin-top:15px;" onclick="closeSavesMenu()">◀ BACK</button>
+    </div>
+
+    <div id="settings-menu" style="display:none;">
+        <div class="menu-title" id="tr-settings-title">SYSTEM CONFIGURATION</div>
+        <div class="settings-container">
+            
+            <div class="setting-row">
+                <label id="tr-vol-sfx">💥 Combat Sound Effects Volume</label>
+                <input type="range" id="volume-sfx" min="0" max="1" step="0.05" value="0.7">
+            </div>
+
+            <div class="setting-row">
+                <label id="tr-select-lang">🌐 System Language / Мова системи</label>
+                <select class="lang-select" id="lang-picker" onchange="changeLanguage(this.value)">
+                    <option value="en">English (UK)</option>
+                    <option value="uk" selected>Українська (Україна)</option>
+                    <option value="pl">Polski (Polska)</option>
+                    <option value="de">Deutsch (Deutschland)</option>
+                    <option value="fr">Français (France)</option>
+                    <option value="tr">Türkçe (Türkiye)</option>
+                    <option value="kz">Қазақ тілі (Қазақстан)</option>
+                    <option value="es">Español (España)</option>
+                    <option value="it">Italiano (Italia)</option>
+                    <option value="sv">Svenska (Sverige)</option>
+                    <option value="ja">日本語 (日本)</option>
+                    <option value="ko">한국어 (대한민국)</option>
+                    <option value="zh">繁體中文 (台灣)</option>
+                    <option value="ru">Русский (Россия)</option>
+                    <option value="fi">Suomi (Suomi)</option>
+                </select>
+            </div>
+
+            <div class="support-box">
+                <span id="tr-support-text">Found any bugs or technical issues? Contact developers, we will fix it ASAP!</span><br>
+                Tech Support Email: <a href="mailto:skydeffense@gmail.com">skydeffense@gmail.com</a>
+            </div>
+        </div>
+        <button class="menu-btn" style="margin-top:15px;" onclick="closeSettings()"><span id="tr-settings-back">◀ BACK</span></button>
+    </div>
+
+    <div id="esc-menu">
+        <div class="menu-title" style="color:#ffcc00;">TACTICAL FREEZE</div>
+        <button class="menu-btn" onclick="resumeGame()"><span id="tr-esc-resume">▶ RESUME SIMULATION</span></button>
+        <button class="menu-btn" onclick="openSettings()"><span id="tr-esc-settings">⚙️ SETTINGS</span></button>
+        <button class="menu-btn" onclick="exitToMainMenu()"><span id="tr-esc-menu">🏠 MAIN MENU</span></button>
+    </div>
+
+    <div id="game-container">
+        <div id="sidebar">
+            <div>
+                <h2 id="tr-side-resources">📊 RESOURCE MONITORING</h2>
+                <div class="res-grid" style="margin-top:5px;">
+                    <div class="res-item"><span id="tr-res-money">Budget</span>: <span id="lbl-money">30000 ₴</span></div>
+                    <div class="res-item"><span id="tr-res-power">Power</span>: <span id="lbl-power">0 / 40 MW</span></div>
+                    <div class="res-item"><span id="tr-res-fuel">Fuel</span>: <span id="lbl-fuel">500 L</span></div>
+                    <div class="res-item"><span id="tr-res-gas">Gas</span>: <span id="lbl-gas">200 m³</span></div>
+                </div>
+            </div>
+
+            <div class="shop-section">
+                <h2 id="tr-sec-strat">🏭 STRATEGIC SECTOR (PRODUCTION)</h2>
+                <button class="shop-btn" id="b-bank" onclick="selectShopItem('bank', 5000)">
+                    <img src="https://img.icons8.com/isometric/50/bank.png" alt="Bank">
+                    <div class="shop-text"><strong id="tr-b-bank">Financial Bank</strong><span class="price">5000 ₴ | +💰 Гроші</span></div>
+                </button>
+                <button class="shop-btn" id="b-power" onclick="selectShopItem('power_plant', 4000)">
+                    <img src="https://img.icons8.com/isometric/50/nuclear-power-plant.png" alt="Power">
+                    <div class="shop-text"><strong id="tr-b-power">Power Plant</strong><span class="price">4000 ₴ | +45 MW ⚡</span></div>
+                </button>
+                <button class="shop-btn" id="b-refinery" onclick="selectShopItem('refinery', 6000)">
+                    <img src="https://img.icons8.com/isometric/50/oil-refinery.png" alt="Refinery">
+                    <div class="shop-text"><strong id="tr-b-refinery">Oil Refinery</strong><span class="price">6000 ₴ | +⛽ Паливо</span></div>
+                </button>
+            </div>
+
+            <div class="shop-section">
+                <h2 id="tr-sec-air">🛡️ AIR DEFENSE SYSTEMS</h2>
+                <button class="shop-btn" id="b-gepard" onclick="selectShopItem('gepard', 4500)">
+                    <img src="https://img.icons8.com/isometric/50/tank.png" alt="Gepard">
+                    <div class="shop-text"><strong>ЗСУ "Gepard"</strong><span class="price">4500 ₴ | 3 MW | Anti-UAV</span></div>
+                </button>
+                <button class="shop-btn" id="b-iris" onclick="selectShopItem('iris', 9000)">
+                    <img src="https://img.icons8.com/isometric/50/rocket-launcher.png" alt="IRIS-T">
+                    <div class="shop-text"><strong>ЗРК "IRIS-T"</strong><span class="price">9000 ₴ | 8 MW | Missiles</span></div>
+                </button>
+                <button class="shop-btn" id="b-patriot" onclick="selectShopItem('patriot', 14000)">
+                    <img src="https://img.icons8.com/isometric/50/military-radar.png" alt="Patriot">
+                    <div class="shop-text"><strong>ЗРК "Patriot"</strong><span class="price">14000 ₴ | 15 MW | Ballistics</span></div>
+                </button>
+                <button class="shop-btn" id="b-f16" onclick="selectShopItem('f16', 22000)">
+                    <img src="https://img.icons8.com/isometric/50/fighter-jet.png" alt="F-16">
+                    <div class="shop-text"><strong>F-16 Falcon</strong><span class="price">22000 ₴ | Air Patrol</span></div>
+                </button>
+            </div>
+
+            <div class="shop-section" id="strike-shop" style="display:none;">
+                <h2 id="tr-sec-strike">⚔️ DEEP STRIKE SYSTEMS</h2>
+                <button class="shop-btn" id="b-missile_factory" onclick="selectShopItem('missile_factory', 8000)">
+                    <img src="https://img.icons8.com/isometric/50/factory.png" alt="Factory">
+                    <div class="shop-text"><strong id="tr-b-mfact">Military Factory</strong><span class="price">8000 ₴ | Auto-Craft</span></div>
+                </button>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:5px;">
+                    <button class="shop-btn" style="padding:6px;" id="btn-strike-shahed" onclick="armStrike('shahed')">🛩️ БПЛА (<span id="inv-shahed">0</span>)</button>
+                    <button class="shop-btn" style="padding:6px;" id="btn-strike-missile" onclick="armStrike('missile')">🚀 Ракета (<span id="inv-missile">0</span>)</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="map"></div>
+        <div id="status-panel">РАДАРНА СИСТЕМА СИНХРОНІЗОВАНА</div>
+        <div id="intel-panel">
+            <div style="font-weight:bold; color:#ff3333; margin-bottom:4px;">🚨 ОПЕРАТИВНЕ ЗВЕДЕННЯ ППО</div>
+            <div id="intel-text">Небо чисте. Будуйте електростанції для живлення радарів та ЗРК Patriot.</div>
+        </div>
+    </div>
+
+    <script>
+        const mapIcons = {
+            bank: "https://img.icons8.com/color/48/bank.png",
+            power_plant: "https://img.icons8.com/color/48/nuclear-power-plant.png",
+            refinery: "https://img.icons8.com/color/48/oil-refinery.png",
+            missile_factory: "https://img.icons8.com/color/48/factory.png",
+            gepard: "https://img.icons8.com/color/48/tank.png",
+            iris: "https://img.icons8.com/color/48/missile.png",
+            patriot: "https://img.icons8.com/fluency/48/radar.png",
+            f16: "https://img.icons8.com/color/48/fighter-jet.png",
+            shahed: "https://img.icons8.com/plasticine/48/drone.png",
+            kh101: "https://img.icons8.com/flat-round/48/rocket.png",
+            kinzhal: "https://img.icons8.com/office/48/space-rocket.png"
+        };
+
+        const locales = {
+            en: {
+                mainTitle: "STATE GUARDIANS:<br>STEEL SHIELD & FURY", modeDef: "🛡️ MODE: DEFEND STATE", modeStrike: "⚔️ MODE: COUNTER-STRIKE (vs AI)", donate: "SUPPORT DEVELOPER", settings: "⚙️ SETTINGS",
+                set_title: "SYSTEM CONFIGURATION", set_sfx: "💥 Combat Sound Effects Volume", set_lang: "🌐 System Language / Мова системи", set_support: "Found any bugs or technical issues? Contact developers, we will fix it ASAP!", set_back: "◀ BACK",
+                res_title: "📊 RESOURCE MONITORING", res_money: "Budget", res_power: "Power", res_fuel: "Fuel", res_gas: "Gas",
+                sec_strat: "🏭 STRATEGIC SECTOR (PRODUCTION)", b_bank: "Financial Bank", b_power: "Power Plant", b_refinery: "Oil Refinery",
+                sec_air: "🛡️ AIR DEFENSE SYSTEMS", sec_strike: "⚔️ DEEP STRIKE SYSTEMS", b_mfact: "Military Factory", go_title: "DEFENSE CRASHED", go_desc: "Resources depleted or cities destroyed."
+            },
+            uk: {
+                mainTitle: "ВАРТОВІ ДЕРЖАВИ:<br>СТАЛЕВИЙ ЩИТ & ЛЮТЬ", modeDef: "🛡️ РЕЖИМ: ЗАХИСТ УКРАЇНИ", modeStrike: "⚔️ РЕЖИМ: КОНТР-НАСТУП (ШІ)", donate: "ПІДТРИМАТИ РОЗРОБНИКА", settings: "⚙️ НАЛАШТУВАННЯ",
+                set_title: "КОНФІГУРАЦІЯ СИСТЕМИ", set_sfx: "💥 Бойові Ефекти та Звуки ППО", set_lang: "🌐 Мова системи / Language", set_support: "Знайшли баги? Пишіть: skydeffense@gmail.com", set_back: "◀ НАЗАД",
+                res_title: "📊 МОНІТОРИНГ РЕСУРСІВ", res_money: "Бюджет", res_power: "Енергія", res_fuel: "Паливо", res_gas: "Газ",
+                sec_strat: "🏭 СТРАТЕГІЧНИЙ СЕКТОР (ВИРОБНИЦТВО)", b_bank: "Фінансовий Банк", b_power: "Електростанція", b_refinery: "Нафтопереробний НПЗ",
+                sec_air: "🛡️ СИСТЕМИ ПРОТИПОВІТРЯНОЇ ОБОРОНИ", sec_strike: "⚔️ СИСТЕМИ УДАРУ У ВІДПОВІДЬ", b_mfact: "Військовий Завод", go_title: "СИСТЕМНИЙ ЗБІЙ ОБОРОНИ", go_desc: "Міста або промислові об'єкти знищено."
+            }
+        };
+
+        let currentLang = 'uk';
+        let mapObj = null;
+        let isPaused = false;
+        let gameMode = 'defense';
+        let mainLoopInterval = null;
+
+        let uaEco = { money: 30000, power_max: 40, power_used: 0, fuel: 500, gas: 200 };
+        let uaBuildings = { bank: 0, power_plant: 1, refinery: 0, missile_factory: 0 };
+        let uaArsenal = { shahed: 0, missile: 0 };
+
+        let selectedItem = null, selectedPrice = 0, activeStrikeType = null;
+        let infraItems = [], defenses = [], objectsInAir = [];
+
+        const mainCities = [
+            { id: 'c1', name: "Київ", lat: 50.45, lng: 30.52, type: 'city', side: 'ua', alive: true },
+            { id: 'c2', name: "Харків", lat: 49.99, lng: 36.23, type: 'city', side: 'ua', alive: true },
+            { id: 'c3', name: "Львів", lat: 49.83, lng: 24.02, type: 'city', side: 'ua', alive: true },
+            { id: 'c4', name: "Одеса", lat: 46.48, lng: 30.72, type: 'city', side: 'ua', alive: true }
+        ];
+
+        function triggerSound(id) {
+            let volume = parseFloat(document.getElementById('volume-sfx').value);
+            let audio = document.getElementById(id);
+            if(audio) {
+                audio.volume = volume; audio.currentTime = 0; audio.play().catch(()=>{});
+            }
+        }
+
+        function changeLanguage(langKey) {
+            currentLang = langKey;
+            const l = locales[langKey] || locales['en'];
+            document.getElementById('tr-main-title').innerHTML = l.mainTitle;
+            if(document.getElementById('tr-mode-def')) document.getElementById('tr-mode-def').innerText = l.modeDef || "";
+            if(document.getElementById('tr-mode-strike')) document.getElementById('tr-mode-strike').innerText = l.modeStrike || "";
+            if(document.getElementById('tr-donate')) document.getElementById('tr-donate').innerText = l.donate || "";
+            if(document.getElementById('tr-btn-settings')) document.getElementById('tr-btn-settings').innerText = l.settings || "";
+            updateUI();
+        }
+
+        function startNewGame(mode) {
+            gameMode = mode;
+            document.getElementById('main-menu').style.display = 'none';
+            document.getElementById('game-container').style.display = 'flex';
+            
+            if(gameMode === 'strike') {
+                document.getElementById('strike-shop').style.display = 'block';
+            }
+
+            initMap();
+            setInterval(spawnEnemy, 4000);
+            mainLoopInterval = setInterval(gameLoop, 100);
+            updateUI();
+            loadSlotsMeta();
+        }
+
+        function initMap() {
+            mapObj = L.map('map', { center: [49.0, 31.0], zoom: 6, zoomControl: false });
+            L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png').addTo(mapObj);
+
+            mainCities.forEach(c => {
+                let mk = L.circleMarker([c.lat, c.lng], { radius: 7, color: '#33ffcc', fillColor: '#040d1a', fillOpacity: 0.9 }).addTo(mapObj);
+                L.marker([c.lat - 0.2, c.lng], { icon: L.divIcon({ html: c.name, className: 'city-label' }) }).addTo(mapObj);
+                infraItems.push({ ...c, marker: mk });
+            });
+
+            mapObj.on('click', function(e) {
+                if(isPaused) return;
+                if(activeStrikeType) { executeStrike(e.latlng.lat, e.latlng.lng); return; }
+                if(!selectedItem || uaEco.money < selectedPrice) return;
+
+                let powerCost = { gepard: 3, iris: 8, patriot: 15, f16: 0 }[selectedItem] || 0;
+                if(selectedItem !== 'power_plant' && (uaEco.power_max - uaEco.power_used < powerCost)) {
+                    document.getElementById('status-panel').innerText = `⚠️ НЕДОСТАТНЬО ЕНЕРГІЇ СИСТЕМИ!`;
+                    return;
+                }
+
+                uaEco.money -= selectedPrice;
+                triggerSound('sfx-launch');
+
+                let customIcon = L.icon({ iconUrl: mapIcons[selectedItem], iconSize: [34, 34], iconAnchor: [17, 17] });
+                let mk = L.marker(e.latlng, { icon: customIcon }).addTo(mapObj);
+
+                if(['bank','power_plant','refinery','missile_factory'].includes(selectedItem)) {
+                    uaBuildings[selectedItem]++;
+                    if(selectedItem === 'power_plant') uaEco.power_max += 45;
+                    infraItems.push({ id: 'b_'+Date.now(), type: selectedItem, side: 'ua', lat: e.latlng.lat, lng: e.latlng.lng, alive: true, marker: mk });
+                } else {
+                    uaEco.power_used += powerCost;
+                    let r = selectedItem === 'patriot' ? 220000 : selectedItem === 'iris' ? 140000 : selectedItem === 'f16' ? 320000 : 70000;
+                    let circle = L.circle(e.latlng, { radius: r, color: '#33ffcc', weight: 1, fillOpacity: 0.03 }).addTo(mapObj);
+                    defenses.push({ type: selectedItem, lat: e.latlng.lat, lng: e.latlng.lng, range: r/111000, cooldown: selectedItem==='gepard'?600:2000, lastShot:0, marker: mk, circle: circle });
+                }
+
+                selectedItem = null;
+                document.querySelectorAll('.shop-btn').forEach(b => b.classList.remove('active'));
+                updateUI();
+            });
+        }
+
+        function selectShopItem(type, price) {
+            activeStrikeType = null;
+            selectedItem = type; selectedPrice = price;
+            document.querySelectorAll('.shop-btn').forEach(b => b.classList.remove('active'));
+            if(document.getElementById(`b-${type}`)) document.getElementById(`b-${type}`).classList.add('active');
+        }
+
+        function armStrike(type) {
+            selectedItem = null;
+            document.querySelectorAll('.shop-btn').forEach(b => b.classList.remove('active'));
+            if(uaArsenal[type] <= 0) {
+                document.getElementById('status-panel').innerText = `❌ НЕМАЄ В НАЯВНОСТІ! ЗАЧЕКАЙТЕ КРАФТ НА ЗАВОДІ.`;
+                return;
+            }
+            activeStrikeType = type;
+            document.getElementById('status-panel').innerText = `🎯 ВИБЕРІТЬ ТОЧКУ НА КАРТІ ДЛЯ КОНТР-УДАРУ (${type.toUpperCase()})`;
+        }
+
+        function executeStrike(lat, lng) {
+            if(uaArsenal[activeStrikeType] <= 0) return;
+            uaArsenal[activeStrikeType]--;
+            triggerSound('sfx-launch');
+
+            let startLat = 49.0, startLng = 31.0;
+            let iconUrl = mapIcons[activeStrikeType];
+            let mk = L.marker([startLat, startLng], { icon: L.icon({ iconUrl: iconUrl, iconSize: [28, 28] }) }).addTo(mapObj);
+
+            objectsInAir.push({
+                type: activeStrikeType, side: 'ua', lat: startLat, lng: startLng,
+                targetLat: lat, targetLng: lng, speed: 0.08, marker: mk
+            });
+
+            document.getElementById('status-panel').innerText = `🚀 ЗАПУЩЕНО НАШ КОНТР-УДАР!`;
+            activeStrikeType = null;
+            updateUI();
+        }
+
+        function spawnEnemy() {
+            if(isPaused) return;
+            let aliveCities = infraItems.filter(c => c.alive);
+            if(aliveCities.length === 0) return;
+
+            let target = aliveCities[Math.floor(Math.random() * aliveCities.length)];
+            let types = ['shahed', 'kh101', 'kinzhal'];
+            let chosenType = types[Math.floor(Math.random() * types.length)];
+
+            let startLat = 51.0 + Math.random() * 2;
+            let startLng = 35.0 + Math.random() * 3;
+
+            let mk = L.marker([startLat, startLng], { icon: L.icon({ iconUrl: mapIcons[chosenType], iconSize: [26, 26] }) }).addTo(mapObj);
+
+            objectsInAir.push({
+                type: chosenType, side: 'ru', lat: startLat, lng: startLng,
+                targetLat: target.lat, targetLng: target.lng,
+                speed: chosenType === 'kinzhal' ? 0.09 : chosenType === 'kh101' ? 0.04 : 0.02,
+                marker: mk
+            });
+
+            document.getElementById('intel-text').innerText = `⚠️ ВИЯВЛЕНО ПОВІТРЯНУ ЦІЛЬ: ${chosenType.toUpperCase()} рухається у напрямку населених пунктів!`;
+        }
+
+        function gameLoop() {
+            if(isPaused) return;
+
+            // Нарахування ресурсів
+            uaEco.money += Math.floor((15 + uaBuildings.bank * 25) / 10);
+            uaEco.fuel += Math.floor((2 + uaBuildings.refinery * 8) / 10);
+            
+            // Автокрафт на заводах
+            if(gameMode === 'strike' && uaBuildings.missile_factory > 0) {
+                if(Math.random() < 0.02 * uaBuildings.missile_factory) {
+                    if(Math.random() > 0.5) uaArsenal.shahed++; else uaArsenal.missile++;
+                }
+            }
+
+            // Логіка польоту ракет/дронів
+            for(let i = objectsInAir.length - 1; i >= 0; i--) {
+                let obj = objectsInAir[i];
+                let dLat = obj.targetLat - obj.lat;
+                let dLng = obj.targetLng - obj.lng;
+                let dist = Math.sqrt(dLat*dLat + dLng*dLng);
+
+                if(dist < obj.speed) {
+                    // Приліт в ціль
+                    obj.marker.remove();
+                    triggerSound('sfx-explosion');
+
+                    if(obj.side === 'ru') {
+                        let targetItem = infraItems.find(c => Math.abs(c.lat - obj.targetLat) < 0.2 && Math.abs(c.lng - obj.targetLng) < 0.2 && c.alive);
+                        if(targetItem) {
+                            targetItem.alive = false;
+                            targetItem.marker.setStyle({ color: '#ff3333', fillColor: '#300' });
+                            document.getElementById('status-panel').innerText = `💥 ОБ'ЄКТ ЗНИЩЕНО ПРИЛЬОТОМ: ${targetItem.name || targetItem.type.toUpperCase()}`;
+                        }
+                    } else {
+                        document.getElementById('status-panel').innerText = `🎯 НАШ КОНТР-УДАР УСПІШНО УРАЗИВ ЦІЛЬ!`;
+                    }
+                    objectsInAir.splice(i, 1);
+                } else {
+                    obj.lat += (dLat / dist) * obj.speed;
+                    obj.lng += (dLng / dist) * obj.speed;
+                    obj.marker.setLatLng([obj.lat, obj.lng]);
+
+                    // Робота ППО (тільки проти ворожих цілей)
+                    if(obj.side === 'ru') {
+                        let now = Date.now();
+                        for(let d of defenses) {
+                            if(now - d.lastShot > d.cooldown) {
+                                let dX = obj.lat - d.lat;
+                                let dY = obj.lng - d.lng;
+                                let dDist = Math.sqrt(dX*dX + dY*dY);
+
+                                if(dDist <= d.range) {
+                                    let canIntercept = false;
+                                    if(d.type === 'patriot') canIntercept = true; 
+                                    else if(d.type === 'iris' && obj.type !== 'kinzhal') canIntercept = true;
+                                    else if(d.type === 'gepard' && obj.type === 'shahed') canIntercept = true;
+                                    else if(d.type === 'f16' && obj.type !== 'kinzhal') canIntercept = true;
+
+                                    if(canIntercept) {
+                                        d.lastShot = now;
+                                        triggerSound('sfx-intercept');
+                                        obj.marker.remove();
+                                        objectsInAir.splice(i, 1);
+                                        document.getElementById('status-panel').innerText = `✨ ЦІЛЬ УСПІШНО ЗБИТО СИСТЕМАМИ ${d.type.toUpperCase()}!`;
+                                        break;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Перевірка Game Over
+            let aliveCities = infraItems.filter(c => c.type === 'city' && c.alive);
+            if(aliveCities.length === 0) {
+                isPaused = true;
+                clearInterval(mainLoopInterval);
+                document.getElementById('game-over-screen').style.display = 'flex';
+            }
+
+            updateUI();
+        }
+
+        function updateUI() {
+            document.getElementById('lbl-money').innerText = `${Math.floor(uaEco.money)} ₴`;
+            document.getElementById('lbl-power').innerText = `${uaEco.power_used} / ${uaEco.power_max} MW`;
+            document.getElementById('lbl-fuel').innerText = `${uaEco.fuel} L`;
+            
+            if(document.getElementById('inv-shahed')) document.getElementById('inv-shahed').innerText = uaArsenal.shahed;
+            if(document.getElementById('inv-missile')) document.getElementById('inv-missile').innerText = uaArsenal.missile;
+        }
+
+        // КЕРУВАННЯ ВІКНАМИ ТА МЕНЮ
+        function openSettings() { document.getElementById('settings-menu').style.display = 'flex'; }
+        function closeSettings() { document.getElementById('settings-menu').style.display = 'none'; }
+        function openSavesMenu() { document.getElementById('saves-menu').style.display = 'flex'; loadSlotsMeta(); }
+        function closeSavesMenu() { document.getElementById('saves-menu').style.display = 'none'; }
+
+        // ОБРОБКА КЛАВІШІ ESCAPE
+        window.addEventListener('keydown', function(e) {
+            if(e.key === 'Escape' || e.keyCode === 27) {
+                if(document.getElementById('game-container').style.display === 'flex') {
+                    if(!isPaused) {
+                        isPaused = true;
+                        document.getElementById('esc-menu').style.display = 'flex';
+                    } else {
+                        resumeGame();
+                    }
+                }
+            }
+        });
+
+        function resumeGame() {
+            isPaused = false;
+            document.getElementById('esc-menu').style.display = 'none';
+            document.getElementById('settings-menu').style.display = 'none';
+        }
+
+        function exitToMainMenu() {
+            location.reload();
+        }
+
+        // СИСТЕМА ЗБЕРЕЖЕНЬ
+        function saveToSlot(n) {
+            let data = {
+                uaEco: uaEco, uaBuildings: uaBuildings, uaArsenal: uaArsenal, gameMode: gameMode,
+                defenses: defenses.map(d => ({ type: d.type, lat: d.lat, lng: d.lng })),
+                infra: infraItems.map(i => ({ id: i.id, type: i.type, lat: i.lat, lng: i.lng, alive: i.alive })),
+                date: new Date().toLocaleString()
+            };
+            localStorage.setItem(`sg_slot_${n}`, JSON.stringify(data));
+            loadSlotsMeta();
+            document.getElementById('status-panel').innerText = `💾 ДАНІ ЗБЕРЕЖЕНО В СЛОТ ${n}`;
+        }
+
+        function loadFromSlot(n) {
+            let raw = localStorage.getItem(`sg_slot_${n}`);
+            if(!raw) return;
+            let data = JSON.parse(raw);
+
+            // Очищення поточної карти
+            if(mapObj) {
+                infraItems.forEach(i => { if(i.marker) i.marker.remove(); });
+                defenses.forEach(d => { if(d.marker) d.marker.remove(); if(d.circle) d.circle.remove(); });
+                objectsInAir.forEach(o => o.marker.remove());
+            }
+
+            uaEco = data.uaEco; uaBuildings = data.uaBuildings; uaArsenal = data.uaArsenal; gameMode = data.gameMode;
+            infraItems = []; defenses = []; objectsInAir = [];
+
+            if(document.getElementById('main-menu').style.display !== 'none') {
+                startNewGame(gameMode);
+            }
+
+            data.infra.forEach(i => {
+                let mk;
+                if(i.type === 'city') {
+                    let col = i.alive ? '#33ffcc' : '#ff3333';
+                    let fCol = i.alive ? '#040d1a' : '#300';
+                    mk = L.circleMarker([i.lat, i.lng], { radius: 7, color: col, fillColor: fCol, fillOpacity: 0.9 }).addTo(mapObj);
+                } else {
+                    let customIcon = L.icon({ iconUrl: mapIcons[i.type], iconSize: [34, 34], iconAnchor: [17, 17] });
+                    mk = L.marker([i.lat, i.lng], { icon: customIcon }).addTo(mapObj);
+                }
+                infraItems.push({ ...i, marker: mk });
+            });
+
+            data.defenses.forEach(d => {
+                let customIcon = L.icon({ iconUrl: mapIcons[d.type], iconSize: [34, 34], iconAnchor: [17, 17] });
+                let mk = L.marker([d.lat, d.lng], { icon: customIcon }).addTo(mapObj);
+                let r = d.type === 'patriot' ? 220000 : d.type === 'iris' ? 140000 : d.type === 'f16' ? 320000 : 70000;
+                let circle = L.circle([d.lat, d.lng], { radius: r, color: '#33ffcc', weight: 1, fillOpacity: 0.03 }).addTo(mapObj);
+                defenses.push({ ...d, range: r/111000, cooldown: d.type==='gepard'?600:2000, lastShot:0, marker: mk, circle: circle });
+            });
+
+            closeSavesMenu();
+            resumeGame();
+            updateUI();
+        }
+
+        function loadSlotsMeta() {
+            for(let n=1; n<=3; n++) {
+                let raw = localStorage.getItem(`sg_slot_${n}`);
+                let el = document.getElementById(`slot1-info`);
+                if(n===2) el = document.getElementById(`slot2-info`);
+                if(n===3) el = document.getElementById(`slot3-info`);
+                if(el) {
+                    if(raw) {
+                        let d = JSON.parse(raw);
+                        el.innerText = `${d.date} (${d.gameMode.toUpperCase()})`;
+                    } else {
+                        el.innerText = "Порожньо";
+                    }
+                }
+            }
+        }
+    </script>
+</body>
+</html>
